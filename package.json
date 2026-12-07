@@ -6,13 +6,15 @@
     "lead-core"
   ],
   "scripts": {
-    "test": "npm run test:core && npm run test:edge && npm run test:n8n && npm run test:db",
+    "test": "npm run test:core && npm run test:edge && npm run test:n8n && npm run test:db && npm run test:intake",
     "test:core": "npm test -w lead-core",
     "test:db": "scripts/test-db.sh",
     "build:n8n": "node scripts/build-n8n.mjs",
     "test:n8n": "node scripts/build-n8n.mjs > /dev/null && node --test n8n/test/*.test.mjs",
     "test:edge": "node --test supabase/functions/meta-webhook/*.test.mjs",
-    "build:edge": "node scripts/build-edge.mjs"
+    "build:edge": "node scripts/build-edge.mjs",
+    "build:intake": "node hubspot-intake/n8n/build.mjs && node hubspot-intake/scripts/build-whatsapp.mjs",
+    "test:intake": "node --test hubspot-intake/core/test/*.test.js hubspot-intake/whatsapp/*.test.mjs hubspot-intake/scripts/*.test.mjs && node hubspot-intake/n8n/build.mjs > /dev/null && node --test hubspot-intake/n8n/test/*.test.mjs && hubspot-intake/scripts/test-db.sh"
   },
   "devDependencies": {
     "@n8n/vm2": "^3.9.25",

@@ -1,0 +1,165 @@
+{
+  "name": "Intake · 0 Errors",
+  "nodes": [
+    {
+      "id": "f5c13024-24a6-4cd0-af48-d1df0d14b86f",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8fda7d4c-00be-4b79-af67-8461ff11b02d",
+      "name": "Format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const e = $('On workflow error').first().json;\nconst wf = (e.workflow && e.workflow.name) || 'unknown workflow';\nconst node = (e.execution && e.execution.lastNodeExecuted) || 'unknown node';\nconst msg = (e.execution && e.execution.error && e.execution.error.message) || (e.trigger && e.trigger.error && e.trigger.error.message) || 'unknown error';\nreturn [{ json: { key: 'n8n_error:' + wf + ':' + node,\n  text: 'Workflow \"' + wf + '\" failed at \"' + node + '\": ' + msg + ' (execution ' + ((e.execution && (e.execution.url || e.execution.id)) || '-') + ')' } }];"
+      }
+    },
+    {
+      "id": "caf0dcc8-68e7-4a82-af3f-94ba9861ec55",
+      "name": "Not sent recently?",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select $1::text as key, $2::text as text, intake.ops_alert_should_send($1, interval '1 hour') as send, intake.ops_config() as cfg",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [$json.key ?? null, $json.text ?? null] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_POSTGRES",
+          "name": "Intake Postgres"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f1e665e2-40d3-4a89-aff8-eda42abff651",
+      "name": "Only new alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// If the database does not answer, send anyway (to the default channel).\nconst f = $('Format').first().json;\nreturn $input.all().filter((i) => i.json.send !== false).map((i) => ({ json: { request: {\n  method: 'POST', url: 'https://slack.com/api/chat.postMessage',\n  body: { channel: (i.json.cfg && i.json.cfg.slack && i.json.cfg.slack.alert_channel) || '#automation-alerts',\n          text: '⚠️ Lead Intake: ' + (i.json.text || f.text), unfurl_links: false } } } }));"
+      }
+    },
+    {
+      "id": "5bd42bf3-038a-49cb-a025-0f2e9d7053f5",
+      "name": "Slack alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "={{ $json.request.method }}",
+        "url": "={{ $json.request.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
+        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_SLACK",
+          "name": "Intake Slack"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format": {
+      "main": [
+        [
+          {
+            "node": "Not sent recently?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not sent recently?": {
+      "main": [
+        [
+          {
+            "node": "Only new alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new alerts": {
+      "main": [
+        [
+          {
+            "node": "Slack alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "errorWorkflow": ""
+  },
+  "pinData": {},
+  "active": false
+}
