@@ -81,10 +81,10 @@
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "slackApi",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {

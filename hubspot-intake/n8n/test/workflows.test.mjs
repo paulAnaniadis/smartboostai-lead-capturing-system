@@ -76,6 +76,18 @@ for (const file of files) {
     }
     assert.doesNotMatch(JSON.stringify(wf), /sk-[A-Za-z0-9]{20}|xox[bp]-|pat-[a-z0-9]{2}-/);
   });
+
+  // n8n decides which fields of a node exist from switches like «Send Body» BEFORE evaluating
+  // expressions. A switch written as an expression hides its fields: the request then goes out
+  // without body or query (HubSpot: «The request body may not be null»).
+  test(`${file}: HTTP switches that show other fields are plain true/false, never expressions`, () => {
+    for (const n of wf.nodes.filter((x) => x.type === 'n8n-nodes-base.httpRequest')) {
+      for (const key of ['sendBody', 'sendQuery', 'sendHeaders']) {
+        if (key in n.parameters) assert.equal(typeof n.parameters[key], 'boolean', `${n.name}: ${key} = ${JSON.stringify(n.parameters[key])}`);
+      }
+      if (n.parameters.sendBody) assert.ok(n.parameters.jsonBody || n.parameters.bodyParameters, `${n.name}: body switched on but empty`);
+    }
+  });
 }
 
 test('the website webhook requires the shared secret header and answers only after storing', () => {
@@ -92,4 +104,29 @@ test('the deliver loop: every service response is checkpointed before the next s
     assert.deepEqual(wf.connections[`Attach ${s} response`].main[0].map((l) => l.node), ['Save checkpoint']);
   }
   assert.deepEqual(wf.connections['Continue'].main[0].map((l) => l.node), ['Step']);
+});
+
+test('the deliver loop: GET requests go to a call without body, all others to a call with body', () => {
+  const wf = JSON.parse(readFileSync(join(dir, '4-deliver.json'), 'utf8'));
+  const node = (name) => wf.nodes.find((n) => n.name === name);
+  const route = (name, request) => {
+    const fn = new Function('$input', node(name).parameters.jsCode);
+    return fn({ all: () => [{ json: { type: 'request', request } }] }).length === 1;
+  };
+  for (const s of ['hubspot', 'openai', 'gmail', 'slack']) {
+    for (const method of ['GET', 'POST', 'PATCH']) {
+      const req = { service: s, method, url: 'https://x' };
+      const withBody = route(`Only ${s}`, req);
+      const withoutBody = Boolean(node(`Only ${s} GET`)) && route(`Only ${s} GET`, req);
+      assert.equal(withBody, method !== 'GET', `${s} ${method} → call with body`);
+      assert.equal(withoutBody, method === 'GET' && Boolean(node(`Only ${s} GET`)), `${s} ${method} → call without body`);
+    }
+    assert.equal(node(`Call ${s}`).parameters.sendBody, true, `Call ${s}`);
+    assert.equal(node(`Call ${s}`).parameters.sendQuery, true, `Call ${s}`);
+  }
+  for (const s of ['hubspot', 'gmail']) {
+    assert.equal(node(`Call ${s} GET`).parameters.sendBody, false, `Call ${s} GET`);
+    assert.equal(node(`Call ${s} GET`).parameters.sendQuery, true, `Call ${s} GET`);
+    assert.deepEqual(wf.connections[`Attach ${s} GET response`].main[0].map((l) => l.node), ['Save checkpoint']);
+  }
 });

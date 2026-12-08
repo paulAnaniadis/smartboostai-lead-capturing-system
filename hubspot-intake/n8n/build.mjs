@@ -82,17 +82,19 @@ const p = (...exprs) => `[${exprs.map((e) => `${e} ?? null`).join(', ')}]`;
 
 // Generic HTTP call described by $json.request ({method, url, qs, body}), with a predefined
 // credential. Full response and never-throw: the Code node after it decides what a status means.
-const apiCall = (service, { timeout = 30000 } = {}) => ['n8n-nodes-base.httpRequest', 4.2, {
+// «Send Query» and «Send Body» must be plain true/false: n8n decides which fields exist from them
+// before evaluating expressions, so an expression there drops the query or the body. GET requests
+// therefore go to a separate node without body (withBody: false).
+const apiCall = (service, { timeout = 30000, withBody = true } = {}) => ['n8n-nodes-base.httpRequest', 4.2, {
   method: '={{ $json.request.method }}',
   url: '={{ $json.request.url }}',
   authentication: 'predefinedCredentialType',
   nodeCredentialType: CRED_TYPE[service],
-  sendQuery: '={{ Object.keys($json.request.qs || {}).length > 0 }}',
+  sendQuery: true,
   specifyQuery: 'json',
   jsonQuery: '={{ JSON.stringify($json.request.qs || {}) }}',
-  sendBody: "={{ $json.request.method !== 'GET' }}",
-  specifyBody: 'json',
-  jsonBody: '={{ JSON.stringify($json.request.body || {}) }}',
+  sendBody: withBody,
+  ...(withBody ? { specifyBody: 'json', jsonBody: '={{ JSON.stringify($json.request.body || {}) }}' } : {}),
   options: {
     timeout,
     response: { response: { fullResponse: true, neverError: true, responseFormat: 'json' } },
@@ -389,15 +391,20 @@ return $input.all().map((i) => {
   return { json: { item: i.json.item, ...out } };
 });`)), { at: [col(3), 0] });
 
-  const services = ['hubspot', 'openai', 'gmail', 'slack'];
-  const ys = { hubspot: -420, openai: -260, gmail: -100, slack: 60 };
-  for (const s of services) {
-    const route = w.add(`Only ${s}`, ...code(`return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === '${s}');`), { at: [col(4), ys[s]] });
-    const call = w.add(`Call ${s}`, ...apiCall(s, { timeout: s === 'openai' ? 60000 : 30000 }), { credentials: CRED[s], ...HTTP_EXTRA, at: [col(5), ys[s]] });
-    const attach = w.add(`Attach ${s} response`, ...code(`${PAIR(`Only ${s}`)}
+  // One lane per service; HubSpot and Gmail also read (GET), which goes to a lane without body.
+  const lanes = [
+    ['hubspot', false, -580], ['hubspot', true, -420], ['openai', false, -260],
+    ['gmail', false, -100], ['gmail', true, 60], ['slack', false, 220],
+  ];
+  for (const [s, get, y] of lanes) {
+    const suffix = get ? ' GET' : '';
+    const test = get ? "i.json.request.method === 'GET'" : "i.json.request.method !== 'GET'";
+    const route = w.add(`Only ${s}${suffix}`, ...code(`return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === '${s}' && ${test});`), { at: [col(4), y] });
+    const call = w.add(`Call ${s}${suffix}`, ...apiCall(s, { timeout: s === 'openai' ? 60000 : 30000, withBody: !get }), { credentials: CRED[s], ...HTTP_EXTRA, at: [col(5), y] });
+    const attach = w.add(`Attach ${s}${suffix} response`, ...code(`${PAIR(`Only ${s}${suffix}`)}
 ${RESPONSE}
 return $input.all().map((item, i) => { const s = pair(item, i);
-  return { json: { item: s.item, state: s.state, response: responseOf(item.json) } }; });`), { at: [col(6), ys[s]] });
+  return { json: { item: s.item, state: s.state, response: responseOf(item.json) } }; });`), { at: [col(6), y] });
     w.link(stepNode, route);
     w.chain(route, call, attach);
     w.link(attach, `Save checkpoint`);
@@ -409,23 +416,23 @@ return $input.all().map((item, i) => { const s = pair(item, i);
   w.link('Save checkpoint', unwrap);
   w.link(unwrap, stepNode);
 
-  const onlyDone = w.add('Only done', ...code(`return $input.all().filter((i) => i.json.type === 'done');`), { at: [col(4), 240] });
+  const onlyDone = w.add('Only done', ...code(`return $input.all().filter((i) => i.json.type === 'done');`), { at: [col(4), 400] });
   const complete = w.add('Complete', ...pg('select intake.complete_outbox($1, $2::jsonb) as result',
-    p('$json.item.outbox_id', 'JSON.stringify($json.result || {})')), { credentials: CRED.pg, at: [col(5), 240] });
-  const onlyFail = w.add('Only failed', ...code(`return $input.all().filter((i) => i.json.type === 'fail');`), { at: [col(4), 400] });
+    p('$json.item.outbox_id', 'JSON.stringify($json.result || {})')), { credentials: CRED.pg, at: [col(5), 400] });
+  const onlyFail = w.add('Only failed', ...code(`return $input.all().filter((i) => i.json.type === 'fail');`), { at: [col(4), 560] });
   const failed = w.add('Mark failed', ...pg(
     'select intake.save_outbox_progress($1, $4::jsonb), intake.mark_outbox_failed($1, $2, $3) as result, $2 as error, $5 as kind',
-    p('$json.item.outbox_id', '$json.error', '$json.permanent', 'JSON.stringify($json.state)', '$json.item.kind')), { credentials: CRED.pg, at: [col(5), 400] });
+    p('$json.item.outbox_id', '$json.error', '$json.permanent', 'JSON.stringify($json.state)', '$json.item.kind')), { credentials: CRED.pg, at: [col(5), 560] });
   const toAlert = w.add('Needs an alert?', ...code(`return $input.all().filter((i) => i.json.result && i.json.result.alert)
   .map((i) => ({ json: { key: 'deliver:' + i.json.kind + ':' + String(i.json.error).slice(0, 60),
-    text: 'Delivery (' + i.json.kind + ') stopped: ' + String(i.json.error).slice(0, 500) + ' — fix the cause, then run select intake.retry_outbox(<id>).' } }));`), { at: [col(6), 400] });
+    text: 'Delivery (' + i.json.kind + ') stopped: ' + String(i.json.error).slice(0, 500) + ' — fix the cause, then run select intake.retry_outbox(<id>).' } }));`), { at: [col(6), 560] });
   w.chain(t, claim, start, stepNode);
   w.link(stepNode, onlyDone);
   w.link(stepNode, onlyFail);
   w.link(onlyDone, complete);
   w.link(onlyFail, failed);
   w.link(failed, toAlert);
-  alertTail(w, toAlert, col(7), 400);
+  alertTail(w, toAlert, col(7), 560);
 });
 
 // ---------------------------------------------------------------------------

@@ -82,12 +82,12 @@
       "typeVersion": 2,
       "position": [
         960,
-        -420
+        -580
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'hubspot');"
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'hubspot' && i.json.request.method !== 'GET');"
       }
     },
     {
@@ -97,17 +97,17 @@
       "typeVersion": 4.2,
       "position": [
         1200,
-        -420
+        -580
       ],
       "parameters": {
         "method": "={{ $json.request.method }}",
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "hubspotAppToken",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {
@@ -137,12 +137,80 @@
       "typeVersion": 2,
       "position": [
         1440,
-        -420
+        -580
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
         "jsCode": "const src = $('Only hubspot').all();\nconst pair = (item, i) => {\n  try { const m = $('Only hubspot').itemMatching(i); if (m && m.json) return m.json; } catch (e) { /* fall back to the index */ }\n  return src[item.pairedItem?.item ?? i]?.json;\n};\nconst responseOf = (j) => (j && j.statusCode != null)\n  ? { statusCode: j.statusCode, body: j.body }\n  : { error: j && j.error ? (j.error.message || j.error.description || j.error) : 'no response' };\nreturn $input.all().map((item, i) => { const s = pair(item, i);\n  return { json: { item: s.item, state: s.state, response: responseOf(item.json) } }; });"
+      }
+    },
+    {
+      "id": "db4328b7-da6f-4f1c-a9c8-4318c7e5978c",
+      "name": "Only hubspot GET",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'hubspot' && i.json.request.method === 'GET');"
+      }
+    },
+    {
+      "id": "13da6914-3dae-439a-a160-d80be081b9b7",
+      "name": "Call hubspot GET",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        -420
+      ],
+      "parameters": {
+        "method": "={{ $json.request.method }}",
+        "url": "={{ $json.request.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
+        "sendBody": false,
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "REPLACE_HUBSPOT",
+          "name": "Intake HubSpot"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    },
+    {
+      "id": "ca715460-3281-4585-aa0b-68690ec6513d",
+      "name": "Attach hubspot GET response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const src = $('Only hubspot GET').all();\nconst pair = (item, i) => {\n  try { const m = $('Only hubspot GET').itemMatching(i); if (m && m.json) return m.json; } catch (e) { /* fall back to the index */ }\n  return src[item.pairedItem?.item ?? i]?.json;\n};\nconst responseOf = (j) => (j && j.statusCode != null)\n  ? { statusCode: j.statusCode, body: j.body }\n  : { error: j && j.error ? (j.error.message || j.error.description || j.error) : 'no response' };\nreturn $input.all().map((item, i) => { const s = pair(item, i);\n  return { json: { item: s.item, state: s.state, response: responseOf(item.json) } }; });"
       }
     },
     {
@@ -157,7 +225,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'openai');"
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'openai' && i.json.request.method !== 'GET');"
       }
     },
     {
@@ -174,10 +242,10 @@
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "openAiApi",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {
@@ -227,7 +295,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'gmail');"
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'gmail' && i.json.request.method !== 'GET');"
       }
     },
     {
@@ -244,10 +312,10 @@
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "gmailOAuth2",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {
@@ -286,8 +354,8 @@
       }
     },
     {
-      "id": "58b93589-e3ca-4c78-a8a7-b5fd6f1f86a2",
-      "name": "Only slack",
+      "id": "7cea842e-5690-4de6-a190-4508d3022f95",
+      "name": "Only gmail GET",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -297,12 +365,12 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'slack');"
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'gmail' && i.json.request.method === 'GET');"
       }
     },
     {
-      "id": "004bd7fd-b0b9-47f3-a7a4-d145107315d0",
-      "name": "Call slack",
+      "id": "26b86dae-cc68-499d-ad95-af11616ebc10",
+      "name": "Call gmail GET",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -313,11 +381,79 @@
         "method": "={{ $json.request.method }}",
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "slackApi",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": false,
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_GMAIL",
+          "name": "Intake Gmail"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    },
+    {
+      "id": "06dc540f-5dff-47bc-aec1-ba5b1b414802",
+      "name": "Attach gmail GET response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const src = $('Only gmail GET').all();\nconst pair = (item, i) => {\n  try { const m = $('Only gmail GET').itemMatching(i); if (m && m.json) return m.json; } catch (e) { /* fall back to the index */ }\n  return src[item.pairedItem?.item ?? i]?.json;\n};\nconst responseOf = (j) => (j && j.statusCode != null)\n  ? { statusCode: j.statusCode, body: j.body }\n  : { error: j && j.error ? (j.error.message || j.error.description || j.error) : 'no response' };\nreturn $input.all().map((item, i) => { const s = pair(item, i);\n  return { json: { item: s.item, state: s.state, response: responseOf(item.json) } }; });"
+      }
+    },
+    {
+      "id": "58b93589-e3ca-4c78-a8a7-b5fd6f1f86a2",
+      "name": "Only slack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all().filter((i) => i.json.type === 'request' && i.json.request.service === 'slack' && i.json.request.method !== 'GET');"
+      }
+    },
+    {
+      "id": "004bd7fd-b0b9-47f3-a7a4-d145107315d0",
+      "name": "Call slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        220
+      ],
+      "parameters": {
+        "method": "={{ $json.request.method }}",
+        "url": "={{ $json.request.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {
@@ -347,7 +483,7 @@
       "typeVersion": 2,
       "position": [
         1440,
-        60
+        220
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -401,7 +537,7 @@
       "typeVersion": 2,
       "position": [
         960,
-        240
+        400
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -416,7 +552,7 @@
       "typeVersion": 2.6,
       "position": [
         1200,
-        240
+        400
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -440,7 +576,7 @@
       "typeVersion": 2,
       "position": [
         960,
-        400
+        560
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -455,7 +591,7 @@
       "typeVersion": 2.6,
       "position": [
         1200,
-        400
+        560
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -479,7 +615,7 @@
       "typeVersion": 2,
       "position": [
         1440,
-        400
+        560
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -494,7 +630,7 @@
       "typeVersion": 2.6,
       "position": [
         1680,
-        400
+        560
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -518,7 +654,7 @@
       "typeVersion": 2,
       "position": [
         1920,
-        400
+        560
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -533,17 +669,17 @@
       "typeVersion": 4.2,
       "position": [
         2160,
-        400
+        560
       ],
       "parameters": {
         "method": "={{ $json.request.method }}",
         "url": "={{ $json.request.url }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "slackApi",
-        "sendQuery": "={{ Object.keys($json.request.qs || {}).length > 0 }}",
+        "sendQuery": true,
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.request.qs || {}) }}",
-        "sendBody": "={{ $json.request.method !== 'GET' }}",
+        "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.request.body || {}) }}",
         "options": {
@@ -577,12 +713,22 @@
             "index": 0
           },
           {
+            "node": "Only hubspot GET",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Only openai",
             "type": "main",
             "index": 0
           },
           {
             "node": "Only gmail",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Only gmail GET",
             "type": "main",
             "index": 0
           },
@@ -627,6 +773,39 @@
       ]
     },
     "Attach hubspot response": {
+      "main": [
+        [
+          {
+            "node": "Save checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only hubspot GET": {
+      "main": [
+        [
+          {
+            "node": "Call hubspot GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call hubspot GET": {
+      "main": [
+        [
+          {
+            "node": "Attach hubspot GET response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach hubspot GET response": {
       "main": [
         [
           {
@@ -693,6 +872,39 @@
       ]
     },
     "Attach gmail response": {
+      "main": [
+        [
+          {
+            "node": "Save checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only gmail GET": {
+      "main": [
+        [
+          {
+            "node": "Call gmail GET",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call gmail GET": {
+      "main": [
+        [
+          {
+            "node": "Attach gmail GET response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach gmail GET response": {
       "main": [
         [
           {
