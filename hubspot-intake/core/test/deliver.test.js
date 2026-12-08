@@ -357,3 +357,14 @@ test('reply draft: unusable AI answer is retried, not sent', () => {
 test('unknown outbox kind fails permanently', () => {
   assert.equal(step({ item: { kind: 'fax' } }).permanent, true);
 });
+
+// The draft must not invent facts about the business (seen in a real run: "We work with many
+// clinics in Australia" although the description says nothing of the kind).
+test('reply draft prompt: no invented clients, experience, numbers or locations', async () => {
+  const { draftRequest } = await import('../src/index.js');
+  const req = draftRequest({ inquiry: { category: 'sales', message: 'We run 4 clinics in Brisbane' }, contact: { first_name: 'Sarah' } },
+    { business_name: 'Acme', business_description: 'We build automations.' });
+  const system = req.messages[0].content;
+  assert.match(system, /never claim .*(clients|customers).*(experience).*(numbers).*(locations)/i);
+  assert.match(system, /only facts .*business description/i);
+});

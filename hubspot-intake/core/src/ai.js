@@ -171,6 +171,7 @@ export function draftRequest(item, cfg = {}) {
     `Tone: ${drafts.tone ?? 'friendly, concise and professional'}. Write in the language of the original message (${item.language ?? 'same as the message'}).`,
     'A person from the team will review and edit this draft before sending. So:',
     '- Never promise prices, discounts, dates or anything that is not written in the business description.',
+    '- Never claim clients, customers, years of experience, case studies, numbers or locations (e.g. "we work with many clinics in Australia") that are not in the business description. Use only facts from the business description and the message.',
     '- Acknowledge what they asked, ask at most two useful questions, and propose a next step (a call or more details).',
     '- No placeholders like [Name] except where information is truly missing; keep it under 150 words.',
     `- End with this signature exactly:\n${drafts.signature ?? ''}`,
