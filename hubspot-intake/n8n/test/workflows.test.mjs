@@ -18,8 +18,8 @@ const expressions = (value, out = []) => {
   return out;
 };
 
-test('all six workflows are generated', () => {
-  assert.deepEqual(files.sort(), ['0-errors.json', '1-capture-email.json', '2-website-form.json', '3-process.json', '4-deliver.json', '5-monitor.json']);
+test('all seven workflows are generated', () => {
+  assert.deepEqual(files.sort(), ['0-errors.json', '1-capture-email.json', '2-website-form.json', '2b-demo-form.json', '3-process.json', '4-deliver.json', '5-monitor.json']);
 });
 
 for (const file of files) {

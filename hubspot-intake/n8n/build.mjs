@@ -259,6 +259,41 @@ const website = workflow('Intake · 2 Website form', (w) => {
 });
 
 // ---------------------------------------------------------------------------
+// 2b Demo form: an n8n-hosted form (no website needed) → the same capture as the website webhook.
+// Public URL without a secret: for demos only, deactivate it afterwards.
+// The form thanks the visitor on receipt; if storing fails, the workflow fails → «Intake · 0 Errors» → Slack.
+// ---------------------------------------------------------------------------
+
+const demoForm = workflow('Intake · 2b Demo form', (w) => {
+  const form = w.add('Demo contact form', 'n8n-nodes-base.formTrigger', 2.2, {
+    formTitle: 'Talk to us',
+    formDescription: 'Tell us about your business and we will get back to you shortly.',
+    formFields: { values: [
+      { fieldLabel: 'Full name', requiredField: true },
+      { fieldLabel: 'Email', fieldType: 'email', requiredField: true },
+      { fieldLabel: 'Mobile' },
+      { fieldLabel: 'Company' },
+      { fieldLabel: 'Current lead volume and bottlenecks', fieldType: 'textarea', requiredField: true },
+    ] },
+    responseMode: 'onReceived',
+    options: { path: 'intake-demo-form', respondWithOptions: { values: { formSubmittedText: 'Thank you! We will get back to you shortly.' } } },
+  }, { webhookId: uuid('intake-demo-form'), at: [0, 0] });
+  const prep = w.add('Prepare capture', ...code(withCore(`// The form trigger adds submittedAt and formMode: not part of what the person wrote.
+return $input.all().map((item) => {
+  const fields = {};
+  for (const [k, v] of Object.entries(item.json)) if (k !== 'submittedAt' && k !== 'formMode') fields[k] = v;
+  const a = IntakeCore.captureFromWebsite(fields, new Date().toISOString());
+  return { json: { channel: a.channel, external_id: a.external_id, sender: a.sender, occurred_at: a.occurred_at,
+    payload_json: JSON.stringify(a.payload), content_hash: a.content_hash } };
+});`)), { at: [col(1), 0] });
+  const save = w.add('Save raw event', ...pg(
+    'select raw_event_id, created from intake.capture_raw_event($1, $2, $3, $4::timestamptz, $5::jsonb, $6)',
+    p('$json.channel', '$json.external_id', '$json.sender', '$json.occurred_at', '$json.payload_json', '$json.content_hash')),
+  { credentials: CRED.pg, at: [col(2), 0] });
+  w.chain(form, prep, save);
+});
+
+// ---------------------------------------------------------------------------
 // 3 Process: claim → (AI) → ingest | review | ignore | failed
 // ---------------------------------------------------------------------------
 
@@ -429,7 +464,7 @@ export async function buildBundle() {
 }
 
 export const WORKFLOWS = {
-  '0-errors': errors, '1-capture-email': captureEmail, '2-website-form': website,
+  '0-errors': errors, '1-capture-email': captureEmail, '2-website-form': website, '2b-demo-form': demoForm,
   '3-process': processWf, '4-deliver': deliver, '5-monitor': monitor,
 };
 

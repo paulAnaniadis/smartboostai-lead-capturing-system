@@ -47,8 +47,9 @@ git checkout claude/hubspot-intake-demo
 
 ## 2. HubSpot
 
-1. Στο HubSpot test account: **Settings → Integrations → Private Apps → Create a private app**
-   (στα νεότερα accounts: **Development → Legacy apps → Create → Private**). Όνομα: «Lead Intake».
+1. Στο HubSpot test account φτιάξε ένα **Service key** με όνομα «Lead Intake». Τα private apps δεν
+   φτιάχνονται πια· το service key είναι ο αντικαταστάτης τους και δουλεύει με τον ίδιο τρόπο.
+   Το βρίσκεις στο **Settings → Integrations → Service Keys** ή στο **Development → Create → Service key**.
 2. Scopes:
    - `crm.objects.contacts.read`
    - `crm.objects.contacts.write`
@@ -56,7 +57,7 @@ git checkout claude/hubspot-intake-demo
    - `crm.objects.deals.write`
    - `crm.schemas.contacts.write`
    - `crm.schemas.deals.write`
-3. **Create app** και αντέγραψε το token (`pat-...`).
+3. Create και αντέγραψε το key.
 4. Δημιούργησε τα δύο μοναδικά πεδία από το PC σου. Τρέξε τις δύο εντολές μία μία, στον φάκελο του repo:
    ```powershell
    $env:HUBSPOT_TOKEN="pat-ΤΟ-TOKEN"
@@ -76,6 +77,10 @@ git checkout claude/hubspot-intake-demo
 
 ## 4. Gmail
 
+Το inbox πρέπει να είναι **Gmail ή Google Workspace**. Ένα email σε άλλον πάροχο (π.χ. Hostinger), που απλώς
+το διαβάζεις από την εφαρμογή Gmail μέσω IMAP, **δεν** δουλεύει με το Gmail API. Για το demo, φτιάξε
+ένα νέο δωρεάν `@gmail.com` και βάλε `"own_domains":[]`.
+
 1. Στο Gmail που θα δείξεις, φτιάξε ετικέτα (label) με όνομα ακριβώς `intake-captured`.
 2. Στο n8n: credential **Gmail OAuth2**. Αν δεν έχεις ήδη Google OAuth client για το n8n σου, ακολούθησε
    τον οδηγό του n8n (Google Cloud → OAuth client → redirect URL από το n8n).
@@ -87,8 +92,8 @@ git checkout claude/hubspot-intake-demo
 
 | Όνομα | Τύπος | Τι βάζεις |
 |---|---|---|
-| `Intake Postgres` | Postgres | Host/port/database του session pooler, User `n8n_app.<project-ref>`, ο κωδικός του βήματος 1.4, SSL **require** |
-| `Intake HubSpot` | HubSpot App Token | Το `pat-...` |
+| `Intake Postgres` | Postgres | Host και database του session pooler, Port **5432** (όχι 6543), User `n8n_app.<project-ref>` (project ref = Project Settings → General → Project ID), ο κωδικός του βήματος 1.4 (όχι ο database password), SSL **Require**, **Ignore SSL issues: on** (αλλιώς «self-signed certificate»), SSH Tunnel off |
+| `Intake HubSpot` | HubSpot App Token | Το service key |
 | `Intake OpenAI` | OpenAI | Το API key σου |
 | `Intake Gmail` | Gmail OAuth2 | Σύνδεση με το Gmail του demo |
 | `Intake Slack` | Slack API | Το `xoxb-...` |
@@ -96,13 +101,17 @@ git checkout claude/hubspot-intake-demo
 
 ### Import
 1. **Workflows → Import from File**: εισάγεις με τη σειρά τα `0-errors.json`, `1-capture-email.json`,
-   `2-website-form.json`, `3-process.json`, `4-deliver.json` και `5-monitor.json`.
+   `2-website-form.json`, `2b-demo-form.json`, `3-process.json`, `4-deliver.json` και `5-monitor.json`.
 2. Σε κάθε workflow άνοιξε όσα nodes δείχνουν κόκκινο credential και διάλεξε το αντίστοιχο από τη λίστα.
    Συνήθως τα βρίσκει μόνο του από το όνομα.
 3. Στα workflows 1 έως 5: **Settings → Error workflow → «Intake · 0 Errors»** και Save.
 4. Ενεργοποίησε (**Active**) όλα τα workflows. Ξεκίνα από το 0 και τελείωσε με το 5.
 5. Στο «Intake · 2 Website form», άνοιξε το Webhook node και αντέγραψε το **Production URL**. Αυτό είναι
    το `WEBSITE_URL`.
+6. Στο «Intake · 2b Demo form», άνοιξε το node «Demo contact form» και αντέγραψε το **Production URL**.
+   Αυτή είναι μια σελίδα φόρμας του n8n (Full name, Email, Mobile, Company, Current lead volume and
+   bottlenecks), την ανοίγεις στον browser και τη συμπληρώνεις στο Loom. Δεν έχει κωδικό: απενεργοποίησέ
+   την μετά το demo.
 
 ### Πρώτος έλεγχος
 Στο SQL Editor της Supabase:
@@ -171,6 +180,11 @@ node hubspot-intake/scripts/demo.mjs 1
 | 6 | Email από άλλη διεύθυνση, κινητό στην υπογραφή | Το script τυπώνει τι να στείλεις με το χέρι· ταιριάζει με τη Sarah από το κινητό |
 
 Τα σενάρια 1 και 2 πρέπει να τρέξουν με αυτή τη σειρά. Το 6 δουλεύει μόνο μετά το 1.
+
+**Σενάριο 1 από τη φόρμα του n8n (πιο ωραίο στο βίντεο):** αντί για `demo.mjs 1`, άνοιξε τη Demo form και γράψε
+Sarah Mitchell, `sarah@brightdental.example`, `0491 570 156`, Bright Dental, και στο τελευταίο πεδίο π.χ.
+«4 dental clinics in Brisbane, about 40 enquiries a week, we lose many after hours. Budget approved,
+want to start this month.» Το σενάριο 2 (`demo.mjs 2`) θα την ενώσει κανονικά από το κινητό.
 
 **Ξανά από την αρχή (πριν από νέα λήψη):**
 - Σβήσε στο HubSpot τις επαφές και τα deals του demo.

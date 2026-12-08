@@ -15,7 +15,7 @@ how it behaves before we start. Email, website form and WhatsApp in; AI qualific
 duplicates; Slack for hot leads; reply drafts for review."
 
 **0:20 The architecture in one picture (40s)**
-> Δείξε τη λίστα των 6 workflows στο n8n και το διάγραμμα του README.
+> Δείξε τη λίστα των workflows στο n8n και το διάγραμμα του README.
 
 "Every message is saved to a small database first, exactly once, before anything else happens. So if
 HubSpot or OpenAI is down for an hour, nothing is lost: it is retried. The database is also the
@@ -23,7 +23,8 @@ system's memory of *people*: that's what lets it recognise the same person acros
 and WhatsApp."
 
 **1:00 Scenario 1: a hot lead from the website (60s)**
-> `node hubspot-intake/scripts/demo.mjs 1`. Όσο περιμένεις (~1 λεπτό), δείξε το execution του «3 Process».
+> Συμπλήρωσε τη Demo form του n8n με τα στοιχεία της Sarah (SETUP §7) ή τρέξε `node hubspot-intake/scripts/demo.mjs 1`.
+> Όσο περιμένεις (~1 λεπτό), δείξε το execution του «3 Process».
 
 "Sarah from a dental group fills in the form: four clinics, budget approved, wants a call this week."
 > Δείξε: επαφή στο HubSpot (όνομα, email, κινητό σε +61), deal, μήνυμα στο Slack με links προς επαφή και deal (θέλουν `portal_id`),

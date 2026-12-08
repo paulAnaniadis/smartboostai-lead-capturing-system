@@ -45,6 +45,20 @@ test('Capture email → Prepare capture: Gmail API message → capture arguments
   assert.match(JSON.parse(out.payload_json).text, /0491 570 156/);
 });
 
+test('Demo form → Prepare capture: form labels become fields, trigger metadata is dropped', async () => {
+  const submission = {
+    'Full name': 'Sarah Mitchell', Email: 'Sarah@BrightDental.example', Mobile: '0491 570 156', Company: 'Bright Dental',
+    'Current lead volume and bottlenecks': 'About 40 enquiries a week, we lose many after hours.',
+  };
+  const [a] = await runCodeNode(wf('2b-demo-form.json'), 'Prepare capture', [{ ...submission, submittedAt: '2026-12-08T10:00:00.000Z', formMode: 'production' }]);
+  const [b] = await runCodeNode(wf('2b-demo-form.json'), 'Prepare capture', [{ ...submission, submittedAt: '2026-12-08T10:00:05.000Z', formMode: 'production' }]);
+  assert.equal(a.channel, 'website');
+  assert.equal(a.sender, 'sarah@brightdental.example');
+  const payload = JSON.parse(a.payload_json);
+  assert.deepEqual(Object.keys(payload.fields), Object.keys(submission));
+  assert.equal(a.content_hash, b.content_hash, 'a double click 5 seconds later has the same content');
+});
+
 test('Website → Prepare capture: valid and empty forms', async () => {
   const out = await runCodeNode(wf('2-website-form.json'), 'Prepare capture', [
     { body: { name: 'Sarah', email: 'sarah@brightdental.example', message: 'Hi' } }, { body: {} }]);
